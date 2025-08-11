@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jogo da Abelha Emoji</title>
+<style>
+  body {
+    font-family: sans-serif;
+    overflow: hidden;
+    margin: 0;
+    transition: background-color 0.3s;
+  }
+  .light {
+    background-color: #f0f9ff;
+  }
+  .dark {
+    background-color: #1e1e1e;
+  }
+  canvas {
+    display: block;
+    margin: 0 auto;
+    background: #cce5ff;
+    border-bottom: 4px solid #3399ff;
+    transition: background 0.3s;
+  }
+  .dark canvas {
+    background: #333;
+    border-bottom: 4px solid #555;
+  }
+  #menu {
+    text-align: center;
+    padding: 50px;
+  }
+  button {
+    font-size: 20px;
+    margin: 10px;
+    padding: 10px 20px;
+    cursor: pointer;
+  }
+  #loveMessage {
+    text-align: center;
+    font-size: 14px;
+    margin-top: 5px;
+    color: #888;
+  }
+</style>
+</head>
+<body class="light">
+<div id="menu">
+  <h1>🐝 Jogo da Abelha</h1>
+  <button id="startBtn">Start</button>
+  <button id="themeBtn">Tema Escuro/Claro</button>
+</div>
+<canvas id="gameCanvas" width="800" height="300" style="display:none;"></canvas>
+<div id="loveMessage" style="display:none;">oi, esse jogo foi feito com muito amor!</div>
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+let theme = 'light';
+
+let bee = { x: 50, y: 200, width: 40, height: 40, dy: 0, gravity: 0.6, jumpPower: -10, grounded: true, jumps: 0, maxJumps: 1 };
+let obstacles = [];
+let powerUps = [];
+let frame = 0;
+let score = 0;
+let gameOver = false;
+let inGame = false;
+let obstacleSpeed = 6;
+
+function spawnObstacleGroup() {
+  let count = 1;
+  if (score > 20 && Math.random() < 0.4) count = 2;
+  if (score > 50 && Math.random() < 0.3) count = 3;
+  for (let i = 0; i < count; i++) {
+    obstacles.push({ x: canvas.width + i * 45, y: 200, width: 40, height: 40, passed: false });
+  }
+}
+
+function spawnPowerUp() {
+  powerUps.push({ x: canvas.width, y: 150, width: 40, height: 40 });
+}
+
+function update() {
+  if (gameOver || !inGame) return;
+
+  frame++;
+  if (frame % 90 === 0) spawnObstacleGroup();
+  if (obstacles.length > 0 && obstacles.length % 15 === 0 && frame % 90 === 0) spawnPowerUp();
+
+  bee.y += bee.dy;
+  bee.dy += bee.gravity;
+
+  if (bee.y > 200) {
+    bee.y = 200;
+    bee.dy = 0;
+    bee.grounded = true;
+    bee.jumps = 0;
+  }
+
+  for (let i = 0; i < obstacles.length; i++) {
+    obstacles[i].x -= obstacleSpeed;
+    if (
+      bee.x < obstacles[i].x + obstacles[i].width &&
+      bee.x + bee.width > obstacles[i].x &&
+      bee.y < obstacles[i].y + obstacles[i].height &&
+      bee.y + bee.height > obstacles[i].y
+    ) {
+      gameOver = true;
+    }
+    if (!obstacles[i].passed && obstacles[i].x + obstacles[i].width < bee.x) {
+      obstacles[i].passed = true;
+      score++;
+      if (score % 5 === 0) obstacleSpeed += 0.5;
+    }
+  }
+
+  for (let i = 0; i < powerUps.length; i++) {
+    powerUps[i].x -= obstacleSpeed;
+    if (
+      bee.x < powerUps[i].x + powerUps[i].width &&
+      bee.x + bee.width > powerUps[i].x &&
+      bee.y < powerUps[i].y + powerUps[i].height &&
+      bee.y + bee.height > powerUps[i].y
+    ) {
+      bee.maxJumps = 2;
+      powerUps.splice(i, 1);
+    }
+  }
+
+  obstacles = obstacles.filter(o => o.x + o.width > 0);
+  powerUps = powerUps.filter(p => p.x + p.width > 0);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = theme === 'light' ? "#000" : "#fff";
+  ctx.fillRect(0, 240, canvas.width, 60);
+
+  ctx.font = "32px Arial";
+  ctx.fillText("🐝", bee.x, bee.y + 30);
+
+  for (let o of obstacles) {
+    ctx.fillText("⚡", o.x, o.y + 30);
+  }
+
+  for (let p of powerUps) {
+    ctx.fillText("🍄", p.x, p.y + 30);
+  }
+
+  ctx.fillStyle = theme === 'light' ? "#333" : "#fff";
+  ctx.font = "20px Arial";
+  ctx.fillText("Pontos: " + score, 10, 30);
+
+  if (gameOver) {
+    ctx.fillStyle = "red";
+    ctx.font = "40px Arial";
+    ctx.fillText("GAME OVER", canvas.width / 2 - 100, canvas.height / 2);
+    ctx.font = "20px Arial";
+    ctx.fillText("Pressione Espaço para reiniciar", canvas.width / 2 - 150, canvas.height / 2 + 40);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener("keydown", e => {
+  if (e.code === "Space" && inGame && !gameOver) {
+    if (bee.grounded || bee.jumps < bee.maxJumps) {
+      bee.dy = bee.jumpPower;
+      bee.grounded = false;
+      bee.jumps++;
+    }
+  }
+  if (e.code === "Space" && gameOver) {
+    obstacles = [];
+    powerUps = [];
+    score = 0;
+    obstacleSpeed = 6;
+    bee.maxJumps = 1;
+    gameOver = false;
+    frame = 0;
+    bee.y = 200;
+    bee.dy = 0;
+    bee.grounded = true;
+    bee.jumps = 0;
+  }
+});
+
+const startBtn = document.getElementById('startBtn');
+startBtn.addEventListener('click', () => {
+  document.getElementById('menu').style.display = 'none';
+  canvas.style.display = 'block';
+  document.getElementById('loveMessage').style.display = 'block';
+  inGame = true;
+});
+
+const themeBtn = document.getElementById('themeBtn');
+themeBtn.addEventListener('click', () => {
+  theme = theme === 'light' ? 'dark' : 'light';
+  document.body.className = theme;
+});
+
+loop();
+</script>
+</body>
+</html>
